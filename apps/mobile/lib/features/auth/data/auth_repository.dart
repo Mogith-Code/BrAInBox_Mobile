@@ -1,5 +1,6 @@
 import 'package:brainbox_core/brainbox_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../app/dev/fake_backend.dart';
@@ -139,7 +140,14 @@ class ApiAuthRepository implements AuthRepository {
     // Opens Google's account picker / web flow and signs in to Firebase.
     // TODO(mogith): add the app's SHA-1 / SHA-256 in the Firebase console,
     // otherwise Google sign-in fails on Android.
-    await _auth.signInWithProvider(GoogleAuthProvider());
+    final provider = GoogleAuthProvider()
+      ..setCustomParameters({'prompt': 'select_account'});
+    if (kIsWeb) {
+      // signInWithProvider is not implemented on web: use the popup flow.
+      await _auth.signInWithPopup(provider);
+    } else {
+      await _auth.signInWithProvider(provider);
+    }
   }
 
   @override
