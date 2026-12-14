@@ -5,7 +5,7 @@
 | **Owner** | Samni (`@samni`) |
 | **App** | admin portal (`apps/admin`) |
 | **Purpose** | KPI tiles and recent activity. |
-| **Jira epic** | `BRN-??` *(TODO: add the epic key)* |
+| **Jira epic** | `BRN-??` *(TODO(samni): add the epic key)* |
 | **Git branch** | `feature/admin-dashboard` (tickets: `feature/admin-dashboard/BRN-xx-short-name`) |
 
 ## Screens
@@ -14,14 +14,14 @@
 |---|---|---|
 | Dashboard | `presentation/dashboard_screen.dart` | `/dashboard` |
 
-## API endpoints it will use
-
-> Planned paths only. The backend's `/docs` (OpenAPI) is the real contract -
-> update this table when the backend publishes the endpoints.
+## API endpoints it uses
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/admin/dashboard` | KPIs and recent activity |
+| `GET` | `/admin/dashboard` | KPIs, 14-day activity, newest reports, most-missed topics (`DashboardOut`) |
+
+`USE_FAKE_API=true` uses `FakeDashboardRepository` (the Figma numbers, labelled
+"Sample data" on screen).
 
 ## Folders
 

@@ -13,6 +13,9 @@ class MasteryRing extends StatelessWidget {
     this.size = 56,
     this.strokeWidth = 6,
     this.label,
+    this.color,
+    this.labelStyle,
+    this.trackColor,
   });
 
   final double value;
@@ -21,6 +24,15 @@ class MasteryRing extends StatelessWidget {
 
   /// Text in the middle. Defaults to the percentage, e.g. "72%".
   final String? label;
+
+  /// Fixed ring colour. Null = red / amber / teal by value.
+  final Color? color;
+
+  /// Style of the text in the middle (defaults to a small bold label).
+  final TextStyle? labelStyle;
+
+  /// Colour of the unfilled part (defaults to [AppColors.border]).
+  final Color? trackColor;
 
   static Color colorFor(double value) {
     if (value < 0.4) return AppColors.error;
@@ -43,15 +55,17 @@ class MasteryRing extends StatelessWidget {
               value: clamped,
               strokeWidth: strokeWidth,
               strokeCap: StrokeCap.round,
-              backgroundColor: AppColors.border,
-              color: colorFor(clamped),
+              backgroundColor: trackColor ?? AppColors.border,
+              color: color ?? colorFor(clamped),
             ),
             Center(
               child: Text(
                 text,
-                style: Theme.of(
-                  context,
-                ).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
+                style:
+                    labelStyle ??
+                    Theme.of(context).textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
               ),
             ),
           ],

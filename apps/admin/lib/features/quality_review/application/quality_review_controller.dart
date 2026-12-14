@@ -1,35 +1,48 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../app/admin_errors.dart';
+
 import '../data/quality_review_repository.dart';
 import '../domain/quality_review_models.dart';
 
 part 'quality_review_controller.g.dart';
 
-/// State for the QualityReview feature.
-///
-/// The state is an `AsyncValue<QualityReviewSummary>`, so the screen gets loading,
-/// error and data cases for free:
-/// ```dart
-/// final state = ref.watch(qualityReviewControllerProvider);
-/// state.when(loading: ..., error: ..., data: ...);
-/// ```
+/// The quality queue. Approving / rejecting reloads it (the numbers at the
+/// top change too). Every action returns why it failed, or null.
 @riverpod
 class QualityReviewController extends _$QualityReviewController {
   @override
-  Future<QualityReviewSummary> build() {
-    // TODO(udith): load what the screen needs on open.
-    return ref.watch(qualityReviewRepositoryProvider).fetchSummary();
+  Future<QualityQueue> build() =>
+      ref.watch(qualityReviewRepositoryProvider).queue();
+
+  Future<String?> review(String id, {required bool approve}) =>
+      reviewMany([id], approve: approve);
+
+  /// "Approve all passing": every item whose checks all passed.
+  Future<String?> approveAllPassing() async {
+    final ids = [
+      for (final i in state.value?.items ?? const <QualityItem>[])
+        if (i.allPass) i.id,
+    ];
+    if (ids.isEmpty) return 'No question has passed every check.';
+    return reviewMany(ids, approve: true);
   }
 
-  /// Reloads the data (pull-to-refresh, Retry button...).
-  Future<void> refresh() async {
-    state = const AsyncLoading();
-    final next = await AsyncValue.guard(
-      () => ref.read(qualityReviewRepositoryProvider).fetchSummary(),
-    );
-    if (ref.mounted) state = next;
+  Future<String?> reviewMany(List<String> ids, {required bool approve}) async {
+    final repo = ref.read(qualityReviewRepositoryProvider);
+    var done = 0;
+    try {
+      for (final id in ids) {
+        await repo.review(id, approve: approve);
+        done++;
+      }
+      return null;
+    } catch (e) {
+      final why = adminErrorMessage(e);
+      return done == 0 ? why : '$done of ${ids.length} saved. $why';
+    } finally {
+      // Reload even after a partial failure: the saved ones left the queue.
+      if (ref.mounted) ref.invalidateSelf();
+    }
   }
-
-  // TODO(udith): add one method per user action (submit, delete, generate...).
-  // Each one calls the repository and updates `state`.
 }

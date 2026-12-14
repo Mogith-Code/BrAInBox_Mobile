@@ -1,35 +1,22 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../data/onboarding_repository.dart';
-import '../domain/onboarding_models.dart';
 
 part 'onboarding_controller.g.dart';
 
-/// State for the Onboarding feature.
+/// `true` once the student has tapped Get Started, Skip or Log in on the
+/// welcome carousel. The router's onboarding redirect watches this.
 ///
-/// The state is an `AsyncValue<OnboardingSummary>`, so the screen gets loading,
-/// error and data cases for free:
-/// ```dart
-/// final state = ref.watch(onboardingControllerProvider);
-/// state.when(loading: ..., error: ..., data: ...);
-/// ```
-@riverpod
-class OnboardingController extends _$OnboardingController {
+/// It starts as `false` on every app launch, so a signed-out student always
+/// opens the app on the introduction. Signed-in students go straight in.
+@Riverpod(keepAlive: true)
+class WelcomeSeen extends _$WelcomeSeen {
   @override
-  Future<OnboardingSummary> build() {
-    // TODO(mogith): load what the screen needs on open.
-    return ref.watch(onboardingRepositoryProvider).fetchSummary();
-  }
+  Future<bool> build() async => false;
 
-  /// Reloads the data (pull-to-refresh, Retry button...).
-  Future<void> refresh() async {
-    state = const AsyncLoading();
-    final next = await AsyncValue.guard(
-      () => ref.read(onboardingRepositoryProvider).fetchSummary(),
-    );
-    if (ref.mounted) state = next;
+  /// Moves on to Log in for the rest of this app launch.
+  Future<void> markSeen() async {
+    await ref.read(onboardingRepositoryProvider).markWelcomeSeen();
+    state = const AsyncData(true);
   }
-
-  // TODO(mogith): add one method per user action (submit, delete, generate...).
-  // Each one calls the repository and updates `state`.
 }

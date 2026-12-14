@@ -1,37 +1,75 @@
 import 'package:brainbox_core/brainbox_core.dart';
-import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/exams_models.dart';
-
-part 'exams_repository.g.dart';
+import '../domain/paper_models.dart';
 
 /// Data layer for the Exams feature.
 ///
 /// The ONLY place in this feature that calls the backend (through
 /// [ApiClient]). Controllers call this; screens never do.
 class ExamsRepository {
-  ExamsRepository(this.api);
+  ExamsRepository(this.api, this.jobs);
 
   final ApiClient api;
+  final JobPoller jobs;
 
-  /// Loads the data for the main Exams screen.
-  Future<ExamsSummary> fetchSummary() async {
-    // TODO(udith): call the backend instead of returning placeholder data.
-    // Real version (uncomment when the endpoint exists):
-    // final json = await api.get<Map<String, dynamic>>('/past-papers');
-    // return ExamsSummary.fromJson(json);
-    return const ExamsSummary(
-      title: 'Past papers',
-      message: 'Placeholder data - API not connected yet.',
+  /// `GET /papers` - approved past papers, newest year first.
+  Future<List<PaperSummary>> listPapers({
+    int? year,
+    PaperQuestionType? type,
+  }) async {
+    final json = await api.get<Map<String, dynamic>>(
+      '/papers',
+      query: {'size': 100, 'year': ?year, 'type': ?type?.api},
     );
+    return [
+      for (final p in (json['items'] as List? ?? const []))
+        PaperSummary.fromJson(p as Map<String, dynamic>),
+    ];
   }
 
-  // TODO(udith): add one method per endpoint, e.g.
-  //   POST /model-papers/generate  ->  Start model paper generation (returns a job id)
-  //   POST /exam-attempts  ->  Start an exam attempt
-  //   POST /exam-attempts/{attempt_id}/submit  ->  Submit answers
+  /// `GET /papers/{id}` - questions without answers.
+  Future<PaperDetail> fetchPaper(String id, {bool hideOutdated = false}) async {
+    final json = await api.get<Map<String, dynamic>>(
+      '/papers/$id',
+      query: {if (hideOutdated) 'hide_outdated': true},
+    );
+    return PaperDetail.fromJson(json);
+  }
+
+  /// `POST /papers/generate` - 202 with a job id.
+  Future<PaperJob> startModelPaper(PaperBlueprint blueprint) async {
+    final json = await api.post<Map<String, dynamic>>(
+      '/papers/generate',
+      data: blueprint.toJson(),
+    );
+    return PaperJob.fromJson(json);
+  }
+
+  /// Polls `GET /jobs/{id}` until the model paper job is done.
+  Stream<AiJob> watchJob(String jobId) => jobs.watch(jobId);
+
+  /// `POST /papers/{id}/submit` - MCQ letters and written answers.
+  Future<EvalResult> submitPaper({
+    required String paperId,
+    required List<AnswerItem> answers,
+    bool explain = true,
+  }) async {
+    final response = await api.post<Map<String, dynamic>>(
+      '/papers/$paperId/submit',
+      data: {
+        'answers': answers.map((a) => a.toJson()).toList(),
+        'explain': explain,
+      },
+    );
+    return EvalResult.fromJson(response);
+  }
 }
 
-@riverpod
-ExamsRepository examsRepository(Ref ref) =>
-    ExamsRepository(ref.watch(apiClientProvider));
+final examsRepositoryProvider = Provider<ExamsRepository>(
+  (ref) => ExamsRepository(
+    ref.watch(apiClientProvider),
+    ref.watch(jobPollerProvider),
+  ),
+);

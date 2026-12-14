@@ -1,12 +1,15 @@
-import 'package:brainbox_core/brainbox_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../features/auth/application/session_controller.dart';
+import '../features/auth/application/session_redirect.dart';
+import '../features/auth/domain/auth_models.dart';
+import '../features/auth/presentation/check_inbox_screen.dart';
 import '../features/auth/presentation/forgot_password_screen.dart';
 import '../features/auth/presentation/login_screen.dart';
+import '../features/auth/presentation/new_password_screen.dart';
 import '../features/auth/presentation/signup_screen.dart';
-import '../features/auth/presentation/verify_email_screen.dart';
 import '../features/community/presentation/create_post_screen.dart';
 import '../features/community/presentation/group_feed_screen.dart';
 import '../features/community/presentation/groups_screen.dart';
@@ -15,7 +18,9 @@ import '../features/evaluation/presentation/evaluation_feedback_screen.dart';
 import '../features/evaluation/presentation/handwritten_upload_screen.dart';
 import '../features/evaluation/presentation/ocr_preview_screen.dart';
 import '../features/evaluation/presentation/typed_answer_screen.dart';
+import '../features/evaluation/presentation/written_questions_screen.dart';
 import '../features/exams/presentation/exam_attempt_screen.dart';
+import '../features/exams/presentation/exam_result_screen.dart';
 import '../features/exams/presentation/generate_paper_screen.dart';
 import '../features/exams/presentation/past_papers_screen.dart';
 import '../features/home/presentation/home_screen.dart';
@@ -28,25 +33,33 @@ import '../features/notes/presentation/topic_notes_screen.dart';
 import '../features/notifications/presentation/notifications_screen.dart';
 import '../features/onboarding/presentation/onboarding_screen.dart';
 import '../features/practice/presentation/answer_feedback_screen.dart';
+import '../features/practice/presentation/diagnostic_question_screen.dart';
+import '../features/practice/presentation/diagnostic_result_screen.dart';
 import '../features/practice/presentation/diagnostic_screen.dart';
 import '../features/practice/presentation/mcq_question_screen.dart';
 import '../features/practice/presentation/practice_hub_screen.dart';
 import '../features/practice/presentation/quiz_result_screen.dart';
 import '../features/practice/presentation/quiz_setup_screen.dart';
+import '../features/profile/application/profile_setup_controller.dart';
+import '../features/profile/presentation/profile_overview_screen.dart';
+import '../features/profile/presentation/personal_details_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
 import '../features/recommendations/presentation/next_steps_screen.dart';
 import '../features/recommendations/presentation/reassessment_screen.dart';
 import '../features/recommendations/presentation/study_plan_screen.dart';
+import '../features/settings/presentation/privacy_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
 import '../features/splash/presentation/splash_screen.dart';
 import '../features/syllabus/presentation/syllabus_screen.dart';
 import '../features/syllabus/presentation/topic_screen.dart';
 import '../features/syllabus/presentation/unit_detail_screen.dart';
-import '../features/upload/presentation/upload_screen.dart';
+import '../features/tutor/presentation/ask_screen.dart';
+import '../features/upload/presentation/upload_detail_screen.dart';
+import '../features/upload/presentation/uploads_screen.dart';
 import '../features/visuals/presentation/diagram_gallery_screen.dart';
 import '../features/visuals/presentation/diagram_viewer_screen.dart';
 import '../features/visuals/presentation/generate_visual_screen.dart';
-import 'dev_menu_screen.dart';
+import '../features/visuals/presentation/my_visuals_screen.dart';
 import 'routes.dart';
 import 'shell_scaffold.dart';
 
@@ -56,18 +69,26 @@ part 'router.g.dart';
 ///
 /// - Screens inside the [StatefulShellRoute] show the bottom navigation bar.
 /// - Other screens open full-screen on top of it.
-/// - The auth guard (see [_authRedirect]) sends signed-out users to login.
+/// - The onboarding redirect (see `sessionRedirect`) sends the student to
+///   the right first-run screen: welcome, log in, inbox, setup, diagnostic
+///   or home.
 @Riverpod(keepAlive: true)
 GoRouter router(Ref ref) {
-  // Tells GoRouter to re-run the redirect when the user signs in or out.
+  // Tells GoRouter to re-run the redirect when the session changes
+  // (sign in / out, email verified, profile finished...).
   final authChanges = ValueNotifier<int>(0);
-  ref.listen(currentUserProvider, (_, _) => authChanges.value++);
+  ref.listen(sessionProvider, (_, _) => authChanges.value++);
 
   final router = GoRouter(
     initialLocation: AppRoutes.splash,
     debugLogDiagnostics: kDebugMode,
     refreshListenable: authChanges,
-    redirect: (context, state) => _authRedirect(ref, state),
+    redirect: (context, state) {
+      // Off when sign-in can't work (no Firebase, no fake API) or with
+      // --dart-define=DISABLE_AUTH_GUARD=true, so any screen can be opened.
+      if (!ref.read(authGuardEnabledProvider)) return null;
+      return sessionRedirect(ref.read(sessionProvider), state.matchedLocation);
+    },
     routes: [
       GoRoute(
         path: AppRoutes.splash,
@@ -91,11 +112,28 @@ GoRouter router(Ref ref) {
       ),
       GoRoute(
         path: AppRoutes.verifyEmail,
-        builder: (context, state) => const VerifyEmailScreen(),
+        builder: (context, state) =>
+            const CheckInboxScreen(mode: InboxMode.verifyEmail),
+      ),
+      GoRoute(
+        path: AppRoutes.resetCode,
+        builder: (context, state) =>
+            const CheckInboxScreen(mode: InboxMode.resetPassword),
+      ),
+      GoRoute(
+        path: AppRoutes.newPassword,
+        builder: (context, state) => const NewPasswordScreen(),
       ),
       GoRoute(
         path: AppRoutes.profileSetup,
-        builder: (context, state) => const ProfileScreen(),
+        builder: (context, state) => ProfileSetupScreen(
+          edit: ProfileEditSection.parse(state.uri.queryParameters['edit']),
+        ),
+      ),
+      // Old profile link: Profile now lives in the Settings tab.
+      GoRoute(
+        path: AppRoutes.myProfile,
+        redirect: (context, state) => AppRoutes.settingsProfile,
       ),
       GoRoute(
         path: AppRoutes.topicNotes,
@@ -107,17 +145,37 @@ GoRouter router(Ref ref) {
         builder: (context, state) =>
             ShortNotesScreen(topicId: state.pathParameters['topicId']!),
       ),
-      GoRoute(
-        path: AppRoutes.notesLibrary,
-        builder: (context, state) => const LibraryScreen(),
-      ),
+      // Old upload path: the uploads list now lives in the Learn tab.
       GoRoute(
         path: AppRoutes.upload,
-        builder: (context, state) => const UploadScreen(),
+        redirect: (context, state) => AppRoutes.uploads,
+      ),
+      // `new` must come before `:visualId`.
+      GoRoute(
+        path: AppRoutes.learnVisualNew,
+        builder: (context, state) => GenerateVisualScreen(
+          topicId: state.uri.queryParameters['topicId'],
+          initialPrompt: state.uri.queryParameters['prompt'],
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.learnVisual,
+        builder: (context, state) =>
+            DiagramViewerScreen(visualId: state.pathParameters['visualId']!),
+      ),
+      GoRoute(
+        path: AppRoutes.ask,
+        builder: (context, state) =>
+            AskScreen(topicId: state.uri.queryParameters['topicId']),
+      ),
+      GoRoute(
+        path: AppRoutes.myVisuals,
+        builder: (context, state) => const MyVisualsScreen(),
       ),
       GoRoute(
         path: AppRoutes.visuals,
-        builder: (context, state) => const DiagramGalleryScreen(),
+        builder: (context, state) =>
+            DiagramGalleryScreen(topicId: state.pathParameters['topicId']!),
       ),
       GoRoute(
         path: AppRoutes.diagramViewer,
@@ -126,7 +184,22 @@ GoRouter router(Ref ref) {
       ),
       GoRoute(
         path: AppRoutes.generateVisual,
-        builder: (context, state) => const GenerateVisualScreen(),
+        builder: (context, state) => GenerateVisualScreen(
+          topicId: state.uri.queryParameters['topicId'],
+          initialPrompt: state.uri.queryParameters['prompt'],
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.diagnostic,
+        builder: (context, state) => const DiagnosticIntroScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.diagnosticQuestions,
+        builder: (context, state) => const DiagnosticQuestionScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.diagnosticResult,
+        builder: (context, state) => const DiagnosticResultScreen(),
       ),
       GoRoute(
         path: AppRoutes.pastPapers,
@@ -134,12 +207,27 @@ GoRouter router(Ref ref) {
       ),
       GoRoute(
         path: AppRoutes.generatePaper,
-        builder: (context, state) => const GeneratePaperScreen(),
+        builder: (context, state) {
+          final initialUnits = state.extra is List<int>
+              ? state.extra as List<int>
+              : const <int>[];
+          return GeneratePaperScreen(initialUnits: initialUnits);
+        },
       ),
       GoRoute(
         path: AppRoutes.examAttempt,
-        builder: (context, state) =>
-            ExamAttemptScreen(paperId: state.pathParameters['paperId']!),
+        builder: (context, state) => ExamAttemptScreen(
+          paperId: state.pathParameters['paperId']!,
+          hideOutdated: state.uri.queryParameters['hide_outdated'] == 'true',
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.examResult,
+        builder: (context, state) => const ExamResultScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.writtenQuestions,
+        builder: (context, state) => const WrittenQuestionsScreen(),
       ),
       GoRoute(
         path: AppRoutes.typedAnswer,
@@ -154,7 +242,9 @@ GoRouter router(Ref ref) {
       ),
       GoRoute(
         path: AppRoutes.ocrPreview,
-        builder: (context, state) => const OcrPreviewScreen(),
+        builder: (context, state) => OcrPreviewScreen(
+          evaluationId: state.uri.queryParameters['evaluationId'],
+        ),
       ),
       GoRoute(
         path: AppRoutes.evaluationFeedback,
@@ -172,22 +262,17 @@ GoRouter router(Ref ref) {
       ),
       GoRoute(
         path: AppRoutes.reassessment,
-        builder: (context, state) => const ReassessmentScreen(),
+        builder: (context, state) => ReassessmentScreen(
+          recommendationId: state.uri.queryParameters['id'],
+        ),
       ),
       GoRoute(
         path: AppRoutes.notifications,
         builder: (context, state) => const NotificationsScreen(),
       ),
-      GoRoute(
-        path: AppRoutes.settings,
-        builder: (context, state) => const SettingsScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.devMenu,
-        builder: (context, state) => const DevMenuScreen(),
-      ),
 
-      // Bottom navigation: Home, Learn, Practice, Insights, Community.
+      // Bottom navigation: Home, Learn, Practice, Insights, Community,
+      // Settings.
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
             ShellScaffold(navigationShell: navigationShell),
@@ -214,9 +299,28 @@ GoRouter router(Ref ref) {
                     UnitDetailScreen(unitId: state.pathParameters['unitId']!),
               ),
               GoRoute(
+                path: AppRoutes.unitTopic,
+                builder: (context, state) =>
+                    TopicScreen(topicId: state.pathParameters['topicId']!),
+              ),
+              GoRoute(
                 path: AppRoutes.topic,
                 builder: (context, state) =>
                     TopicScreen(topicId: state.pathParameters['topicId']!),
+              ),
+              GoRoute(
+                path: AppRoutes.notesLibrary,
+                builder: (context, state) => const LibraryScreen(),
+              ),
+              GoRoute(
+                path: AppRoutes.uploads,
+                builder: (context, state) => const UploadsScreen(),
+              ),
+              GoRoute(
+                path: AppRoutes.uploadDetail,
+                builder: (context, state) => UploadDetailScreen(
+                  uploadId: state.pathParameters['uploadId']!,
+                ),
               ),
             ],
           ),
@@ -229,11 +333,17 @@ GoRouter router(Ref ref) {
               ),
               GoRoute(
                 path: AppRoutes.quizSetup,
-                builder: (context, state) => const QuizSetupScreen(),
+                builder: (context, state) => QuizSetupScreen(
+                  topicId: state.uri.queryParameters['topicId'],
+                  mode: state.uri.queryParameters['mode'],
+                  conceptId: state.uri.queryParameters['conceptId'],
+                ),
               ),
               GoRoute(
                 path: AppRoutes.mcqQuestion,
-                builder: (context, state) => const McqQuestionScreen(),
+                builder: (context, state) => McqQuestionScreen(
+                  quizId: state.uri.queryParameters['quizId'],
+                ),
               ),
               GoRoute(
                 path: AppRoutes.answerFeedback,
@@ -241,11 +351,9 @@ GoRouter router(Ref ref) {
               ),
               GoRoute(
                 path: AppRoutes.quizResult,
-                builder: (context, state) => const QuizResultScreen(),
-              ),
-              GoRoute(
-                path: AppRoutes.diagnostic,
-                builder: (context, state) => const DiagnosticScreen(),
+                builder: (context, state) => QuizResultScreen(
+                  quizId: state.uri.queryParameters['quizId'],
+                ),
               ),
             ],
           ),
@@ -285,7 +393,41 @@ GoRouter router(Ref ref) {
               ),
               GoRoute(
                 path: AppRoutes.createPost,
-                builder: (context, state) => const CreatePostScreen(),
+                builder: (context, state) => CreatePostScreen(
+                  groupId: state.uri.queryParameters['groupId'],
+                ),
+              ),
+            ],
+          ),
+          // Tab: /settings - profile and app settings. Its pages are pushed
+          // on top inside the tab, so the bottom bar stays.
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.settings,
+                builder: (context, state) => const SettingsScreen(),
+              ),
+              GoRoute(
+                path: AppRoutes.privacy,
+                builder: (context, state) => const PrivacyScreen(),
+              ),
+              GoRoute(
+                path: AppRoutes.settingsProfile,
+                builder: (context, state) => const ProfileOverviewScreen(),
+              ),
+              GoRoute(
+                path: AppRoutes.settingsPersonalDetails,
+                builder: (context, state) => const PersonalDetailsScreen(),
+              ),
+              GoRoute(
+                path: AppRoutes.settingsEditProfile,
+                builder: (context, state) => ProfileSetupScreen(
+                  edit:
+                      ProfileEditSection.parse(
+                        state.uri.queryParameters['edit'],
+                      ) ??
+                      ProfileEditSection.all,
+                ),
               ),
             ],
           ),
@@ -299,27 +441,4 @@ GoRouter router(Ref ref) {
     authChanges.dispose();
   });
   return router;
-}
-
-/// Returns a path to redirect to, or `null` to stay.
-String? _authRedirect(Ref ref, GoRouterState state) {
-  // The guard is OFF when Firebase is not configured (nobody could sign in)
-  // or when running with --dart-define=DISABLE_AUTH_GUARD=true (debug only).
-  if (!FirebaseSetup.isReady || Env.disableAuthGuard) return null;
-
-  final user = ref.read(currentUserProvider);
-  if (user.isLoading) return null; // still checking - stay where we are
-
-  final signedIn = user.value != null;
-  final location = state.matchedLocation;
-  final isPublic = AppRoutes.publicRoutes.contains(location);
-
-  if (!signedIn && !isPublic) return AppRoutes.login;
-  if (signedIn &&
-      (location == AppRoutes.login || location == AppRoutes.signup)) {
-    return AppRoutes.home;
-  }
-  // TODO(mogith): send unverified users to AppRoutes.verifyEmail and users
-  // without a profile to AppRoutes.profileSetup.
-  return null;
 }
