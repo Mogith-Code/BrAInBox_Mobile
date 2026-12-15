@@ -183,7 +183,9 @@ in the **Knowledge base**.
 - **Keep** closes the report and leaves the post. **Warn** keeps it and
   warns the author. **Remove** takes the post down.
 - **Study groups**: **New group** creates a group (for example
-  "Unit 7 · Molecular"); give each group a moderator.
+  "Unit 7 · Molecular"); give each group a moderator. The bin icon deletes a
+  group with all its posts, for good. General and the unit groups have no bin
+  icon: they can't be deleted.
 
 ## 7. Content statuses
 

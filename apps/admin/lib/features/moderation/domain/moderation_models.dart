@@ -57,6 +57,8 @@ abstract class StudyGroup with _$StudyGroup {
     @Default(0) int members,
     String? moderatorName, // null = no moderator yet
     @Default(true) bool isOpen,
+    // False for General and the unit groups: the backend refuses to delete them.
+    @Default(false) bool canDelete,
   }) = _StudyGroup;
 
   factory StudyGroup.fromJson(Map<String, dynamic> json) =>
