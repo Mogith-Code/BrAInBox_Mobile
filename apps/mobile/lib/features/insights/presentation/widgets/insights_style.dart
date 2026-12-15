@@ -10,11 +10,11 @@ import '../../domain/insights_models.dart';
 //   strong / mastered   success    (soft: successSoft,   text: successDark)
 //   good / strong       secondary  (soft: secondarySoft, text: secondaryDark)
 //   developing          warning    (soft: warningSoft,   text: warningDark)
-//   weak / very weak    error      (soft: errorSoft,     text: error)
+//   weak / very weak    error      (soft: errorSoft,     text: errorDark)
 //   no data             mutedLight (soft: surfaceMuted,  text: muted)
 
-/// Colour, icon and label for one [TopicStatus]. Every state is shown with
-/// all three, never colour alone.
+/// Colour, icon and label for one [TopicStatus]. Every state is shown with its
+/// label, never colour alone.
 @immutable
 class StatusStyle {
   const StatusStyle({
@@ -79,7 +79,7 @@ class StatusStyle {
       icon: Icons.warning_amber_rounded,
       accent: AppColors.error,
       soft: AppColors.errorSoft,
-      onSoft: AppColors.error,
+      onSoft: AppColors.errorDark,
       darkFillAlpha: 0.18,
       heatAlpha: 0.2,
     ),
@@ -88,7 +88,7 @@ class StatusStyle {
       icon: Icons.warning_rounded,
       accent: AppColors.error,
       soft: AppColors.errorSoft,
-      onSoft: AppColors.error,
+      onSoft: AppColors.errorDark,
       darkFillAlpha: 0.32,
       heatAlpha: 0.4,
     ),
@@ -105,18 +105,18 @@ class StatusStyle {
       label: 'Not attempted',
       icon: Icons.remove_rounded,
       accent: AppColors.mutedLight,
-      soft: AppColors.white,
+      soft: AppColors.surfaceMuted,
       onSoft: AppColors.muted,
-      darkFillAlpha: 0,
+      darkFillAlpha: 0.12,
       neutral: true,
     ),
     TopicStatus.unknown => const StatusStyle(
       label: 'Unknown',
       icon: Icons.help_outline_rounded,
       accent: AppColors.mutedLight,
-      soft: AppColors.white,
+      soft: AppColors.surfaceMuted,
       onSoft: AppColors.muted,
-      darkFillAlpha: 0,
+      darkFillAlpha: 0.12,
       neutral: true,
     ),
   };
@@ -126,10 +126,6 @@ class StatusStyle {
   Color fill(BuildContext context) => InsightsColors.isDark(context)
       ? accent.withValues(alpha: darkFillAlpha)
       : soft;
-
-  /// Border for chips and cells.
-  Color border(BuildContext context) =>
-      neutral ? InsightsColors.line(context) : accent.withValues(alpha: 0.6);
 
   /// Mastery map cell colour: a tint of [accent] (stronger for the extremes),
   /// muted for topics without a result.

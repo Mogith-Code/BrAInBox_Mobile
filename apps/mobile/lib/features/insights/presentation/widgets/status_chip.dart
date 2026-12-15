@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../../domain/insights_models.dart';
 import 'insights_style.dart';
 
-/// A rounded chip showing a topic status with colour, icon and label.
+/// A rounded chip showing a topic status: coloured dot and label.
 ///
 /// With [count], it reads "3 Strong" (used in the status summary).
 class StatusChip extends StatelessWidget {
@@ -23,35 +23,11 @@ class StatusChip extends StatelessWidget {
           ? 'Status: ${style.label}'
           : '$count ${count == 1 ? 'topic' : 'topics'} ${style.label}',
       excludeSemantics: true,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.xs,
-          AppSpacing.xs,
-          AppSpacing.md,
-          AppSpacing.xs,
-        ),
-        decoration: BoxDecoration(
-          color: style.fill(context),
-          borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
-          border: Border.all(color: style.border(context)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            StatusIcon(status: status, size: 20),
-            const SizedBox(width: AppSpacing.xs),
-            Flexible(
-              child: Text(
-                text,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: style.text(context),
-                ),
-              ),
-            ),
-          ],
-        ),
+      child: StatusDotPill(
+        label: text,
+        dot: style.accent,
+        background: style.fill(context),
+        foreground: style.text(context),
       ),
     );
   }

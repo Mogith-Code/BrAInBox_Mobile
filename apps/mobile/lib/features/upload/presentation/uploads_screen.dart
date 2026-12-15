@@ -232,7 +232,7 @@ class UploadTile extends ConsumerWidget {
   }
 }
 
-/// Uploading / Processing / Ready / Failed (colour + icon + label).
+/// Uploading / Processing / Ready / Failed (coloured dot + label).
 class UploadStatusChip extends StatelessWidget {
   const UploadStatusChip({super.key, required this.status});
 
@@ -243,25 +243,25 @@ class UploadStatusChip extends StatelessWidget {
     final style = switch (status) {
       UploadStatus.uploading => const StatusStyle(
         'Uploading',
-        Icons.cloud_upload_outlined,
+        AppColors.primary,
         AppColors.primarySoft,
         AppColors.primaryDark,
       ),
       UploadStatus.queued || UploadStatus.processing => const StatusStyle(
         'Processing',
-        Icons.hourglass_top,
+        AppColors.warning,
         AppColors.streakSoft,
         AppColors.streakDark,
       ),
       UploadStatus.done => const StatusStyle(
         'Ready',
-        Icons.check_circle_outline,
+        AppColors.success,
         AppColors.successSoft,
         AppColors.successDark,
       ),
       UploadStatus.failed => const StatusStyle(
         'Failed',
-        Icons.error_outline,
+        AppColors.error,
         AppColors.errorSoft,
         AppColors.errorDark,
       ),

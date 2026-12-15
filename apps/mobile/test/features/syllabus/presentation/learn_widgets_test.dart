@@ -24,16 +24,18 @@ MasteryRing _ring(WidgetTester tester) =>
 void main() {
   group('MasteryChip', () {
     final expected = {
-      MasteryLevel.weak: ('Weak', Icons.warning_amber_rounded),
-      MasteryLevel.improving: ('Improving', Icons.trending_up),
-      MasteryLevel.strong: ('Strong', Icons.check),
-      MasteryLevel.mastered: ('Mastered', Icons.eco),
+      MasteryLevel.weak: ('Weak', AppColors.error),
+      MasteryLevel.improving: ('Improving', AppColors.warning),
+      MasteryLevel.strong: ('Strong', AppColors.secondary),
+      MasteryLevel.mastered: ('Mastered', AppColors.success),
     };
-    for (final MapEntry(key: level, value: (label, icon)) in expected.entries) {
-      testWidgets('$label has its label and icon', (tester) async {
+    for (final MapEntry(key: level, value: (label, dot)) in expected.entries) {
+      testWidgets('$label has its label and dot, no icon', (tester) async {
         await _pump(tester, MasteryChip(level: level));
         expect(find.text(label), findsOneWidget);
-        expect(find.byIcon(icon), findsOneWidget);
+        final pill = tester.widget<StatusDotPill>(find.byType(StatusDotPill));
+        expect(pill.dot, dot);
+        expect(find.byType(Icon), findsNothing);
         expect(find.bySemanticsLabel('Mastery: $label'), findsOneWidget);
       });
     }

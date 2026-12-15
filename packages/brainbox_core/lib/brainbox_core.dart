@@ -70,6 +70,7 @@ export 'widgets/pill_selector.dart';
 export 'widgets/selectable_card.dart';
 export 'widgets/soft_icon_button.dart';
 export 'widgets/stat_tile.dart';
+export 'widgets/status_dot_pill.dart';
 export 'widgets/step_progress_header.dart';
 export 'widgets/topic_card.dart';
 export 'widgets/unit_mastery_row.dart';
