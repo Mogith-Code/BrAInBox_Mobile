@@ -18,6 +18,9 @@ abstract interface class ModerationRepository {
 
   /// `POST /admin/community/groups` with `{name}`.
   Future<StudyGroup> createGroup(String name);
+
+  /// `DELETE /admin/community/groups/{id}` - also deletes everything in it.
+  Future<void> deleteGroup(String groupId);
 }
 
 class ApiModerationRepository implements ModerationRepository {
@@ -53,6 +56,10 @@ class ApiModerationRepository implements ModerationRepository {
       data: {'name': name},
     ),
   );
+
+  @override
+  Future<void> deleteGroup(String groupId) =>
+      api.delete<Object?>('/admin/community/groups/$groupId');
 }
 
 /// DEBUG ONLY (`USE_FAKE_API=true`): the queue from the Figma page.
@@ -100,6 +107,8 @@ class FakeModerationRepository implements ModerationRepository {
     ),
   ];
 
+  var _lastGroup = 6; // ids stay unique after a delete
+
   final _groups = <StudyGroup>[
     const StudyGroup(
       id: 'g1',
@@ -125,7 +134,12 @@ class FakeModerationRepository implements ModerationRepository {
       members: 2240,
       moderatorName: 'Mr. Nuwan',
     ),
-    const StudyGroup(id: 'g5', name: 'Exam stress & tips', members: 640),
+    const StudyGroup(
+      id: 'g5',
+      name: 'Exam stress & tips',
+      members: 640,
+      canDelete: true,
+    ),
     const StudyGroup(
       id: 'g6',
       name: 'Unit 4 · Plants',
@@ -146,10 +160,18 @@ class FakeModerationRepository implements ModerationRepository {
 
   @override
   Future<StudyGroup> createGroup(String name) async {
-    final group = StudyGroup(id: 'g${_groups.length + 1}', name: name);
+    final group = StudyGroup(
+      id: 'g${++_lastGroup}',
+      name: name,
+      canDelete: true,
+    );
     _groups.add(group);
     return group;
   }
+
+  @override
+  Future<void> deleteGroup(String groupId) async =>
+      _groups.removeWhere((g) => g.id == groupId);
 }
 
 @Riverpod(keepAlive: true)

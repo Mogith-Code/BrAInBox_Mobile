@@ -50,4 +50,20 @@ class StudyGroupsController extends _$StudyGroupsController {
       return adminErrorMessage(e);
     }
   }
+
+  /// Deletes a group and everything in it. Returns why it failed, or null.
+  /// The group stays in the list until the server has deleted it.
+  Future<String?> delete(String id) async {
+    try {
+      await ref.read(moderationRepositoryProvider).deleteGroup(id);
+      if (!ref.mounted) return null;
+      final now = state.value ?? const [];
+      state = AsyncData([...now.where((g) => g.id != id)]);
+      // Its reports are gone too.
+      ref.invalidate(moderationControllerProvider);
+      return null;
+    } catch (e) {
+      return adminErrorMessage(e);
+    }
+  }
 }

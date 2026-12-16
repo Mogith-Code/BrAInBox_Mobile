@@ -1,15 +1,28 @@
 import 'package:brainbox_admin/features/moderation/data/moderation_repository.dart';
 import 'package:brainbox_admin/features/moderation/domain/moderation_models.dart';
 import 'package:brainbox_admin/features/moderation/presentation/moderation_screen.dart';
+import 'package:brainbox_core/brainbox_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Future<FakeModerationRepository> _pump(WidgetTester tester) async {
+class _RefusingRepository extends FakeModerationRepository {
+  @override
+  Future<void> deleteGroup(String groupId) async => throw const ApiException(
+    code: 'GROUP_PROTECTED',
+    message: "General and the unit groups can't be deleted",
+    statusCode: 409,
+  );
+}
+
+Future<FakeModerationRepository> _pump(
+  WidgetTester tester, [
+  FakeModerationRepository? repository,
+]) async {
   tester.view.physicalSize = const Size(1400, 1100);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final repo = FakeModerationRepository();
+  final repo = repository ?? FakeModerationRepository();
   await tester.pumpWidget(
     ProviderScope(
       overrides: [moderationRepositoryProvider.overrideWithValue(repo)],
@@ -73,5 +86,56 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Unit 7 · Molecular'), findsOneWidget);
+  });
+
+  test('a group can only be deleted when the backend says so', () {
+    final json = {'id': 'g1', 'name': 'General', 'members': 0};
+    expect(StudyGroup.fromJson(json).canDelete, isFalse);
+    expect(
+      StudyGroup.fromJson({...json, 'can_delete': true}).canDelete,
+      isTrue,
+    );
+  });
+
+  testWidgets('only deletable groups have a delete button', (tester) async {
+    await _pump(tester);
+
+    expect(find.byTooltip('Delete Exam stress & tips'), findsOneWidget);
+    expect(find.byTooltip('Delete Unit 6 · Genetics'), findsNothing);
+  });
+
+  testWidgets('Delete asks first, then removes the group', (tester) async {
+    final repo = await _pump(tester);
+    final button = find.byTooltip('Delete Exam stress & tips');
+
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('This group has 640 members'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(await repo.groups(), hasLength(6));
+
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete group'));
+    await tester.pumpAndSettle();
+    expect(find.text('Exam stress & tips'), findsNothing);
+    expect(find.text('Group "Exam stress & tips" deleted.'), findsOneWidget);
+    expect(await repo.groups(), hasLength(5));
+  });
+
+  testWidgets('a failed delete keeps the group and says why', (tester) async {
+    await _pump(tester, _RefusingRepository());
+
+    await tester.tap(find.byTooltip('Delete Exam stress & tips'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete group'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Exam stress & tips'), findsOneWidget);
+    expect(
+      find.text("General and the unit groups can't be deleted"),
+      findsOneWidget,
+    );
   });
 }

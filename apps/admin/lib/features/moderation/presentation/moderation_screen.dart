@@ -236,13 +236,31 @@ class _ReportCard extends ConsumerWidget {
   }
 }
 
-class _GroupsPanel extends StatelessWidget {
+class _GroupsPanel extends ConsumerWidget {
   const _GroupsPanel({required this.state});
 
   final AsyncValue<List<StudyGroup>> state;
 
+  Future<void> _delete(
+    BuildContext context,
+    WidgetRef ref,
+    StudyGroup group,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => _DeleteGroupDialog(group: group),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final error = await ref
+        .read(studyGroupsControllerProvider.notifier)
+        .delete(group.id);
+    if (context.mounted) {
+      showAdminSnack(context, error ?? 'Group "${group.name}" deleted.');
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final muted = Theme.of(
       context,
     ).textTheme.bodySmall?.copyWith(color: AppColors.muted);
@@ -270,16 +288,30 @@ class _GroupsPanel extends StatelessWidget {
                   'Mod: ${g.moderatorName ?? '—'}',
                   style: muted,
                 ),
-                trailing: g.moderatorName == null
-                    ? const StatusBadge(
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (g.moderatorName == null)
+                      const StatusBadge(
                         label: 'No moderator',
                         tone: BadgeTone.warning,
                         showIcon: false,
                       )
-                    : StatusBadge(
+                    else
+                      StatusBadge(
                         label: g.isOpen ? 'Open' : 'Closed',
                         tone: g.isOpen ? BadgeTone.success : BadgeTone.neutral,
                       ),
+                    // Not shown for General and the unit groups.
+                    if (g.canDelete)
+                      IconButton(
+                        tooltip: 'Delete ${g.name}',
+                        color: AppColors.error,
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () => _delete(context, ref, g),
+                      ),
+                  ],
+                ),
               );
             },
           ),
@@ -290,6 +322,38 @@ class _GroupsPanel extends StatelessWidget {
           _ => const Center(child: CircularProgressIndicator()),
         },
       ),
+    );
+  }
+}
+
+/// Confirms a permanent delete; pops true on Delete.
+class _DeleteGroupDialog extends StatelessWidget {
+  const _DeleteGroupDialog({required this.group});
+
+  final StudyGroup group;
+
+  @override
+  Widget build(BuildContext context) {
+    final members = group.members == 1
+        ? '1 member'
+        : '${Formatters.thousands(group.members)} members';
+    return AlertDialog(
+      title: Text('Delete "${group.name}"?'),
+      content: Text(
+        'This group has $members. All its posts, replies and reports will be '
+        'deleted for everyone. This cannot be undone.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Delete group'),
+        ),
+      ],
     );
   }
 }
