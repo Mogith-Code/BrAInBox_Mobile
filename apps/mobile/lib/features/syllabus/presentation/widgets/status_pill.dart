@@ -3,12 +3,12 @@ import 'package:flutter/material.dart';
 
 import '../../domain/syllabus_models.dart';
 
-/// Colour + icon + label for a status. Never colour alone.
+/// Dot colour + label + tint for a status. Never colour alone.
 class StatusStyle {
-  const StatusStyle(this.label, this.icon, this.background, this.foreground);
+  const StatusStyle(this.label, this.dot, this.background, this.foreground);
 
   final String label;
-  final IconData icon;
+  final Color dot;
   final Color background;
   final Color foreground;
 }
@@ -17,25 +17,25 @@ extension MasteryLevelStyle on MasteryLevel {
   StatusStyle get style => switch (this) {
     MasteryLevel.weak => const StatusStyle(
       'Weak',
-      Icons.warning_amber_rounded,
+      AppColors.error,
       AppColors.errorSoft,
       AppColors.errorDark,
     ),
     MasteryLevel.improving => const StatusStyle(
       'Improving',
-      Icons.trending_up,
+      AppColors.warning,
       AppColors.streakSoft,
       AppColors.streakDark,
     ),
     MasteryLevel.strong => const StatusStyle(
       'Strong',
-      Icons.check,
+      AppColors.secondary,
       AppColors.secondarySoft,
       AppColors.secondaryDark,
     ),
     MasteryLevel.mastered => const StatusStyle(
       'Mastered',
-      Icons.eco,
+      AppColors.success,
       AppColors.successSoft,
       AppColors.successDark,
     ),
@@ -48,19 +48,19 @@ extension TopicStatusStyle on TopicStatus {
   StatusStyle get style => switch (this) {
     TopicStatus.notStarted => const StatusStyle(
       'Not started',
-      Icons.radio_button_unchecked,
+      AppColors.mutedLight,
       AppColors.surfaceMuted,
       Color(0xFF475569), // slate-600: 4.5:1 on slate-100
     ),
     TopicStatus.inProgress => const StatusStyle(
       'In progress',
-      Icons.timelapse,
+      AppColors.primary,
       AppColors.primarySoft,
       AppColors.primaryDark,
     ),
     TopicStatus.mastered => const StatusStyle(
       'Mastered',
-      Icons.check_circle_outline,
+      AppColors.success,
       AppColors.successSoft,
       AppColors.successDark,
     ),
@@ -69,7 +69,7 @@ extension TopicStatusStyle on TopicStatus {
   String get label => style.label;
 }
 
-/// A small fully rounded chip: icon + label on a tint.
+/// A small fully rounded chip: coloured dot + label on a tint.
 class StatusPill extends StatelessWidget {
   const StatusPill({super.key, required this.style});
 
@@ -79,36 +79,12 @@ class StatusPill extends StatelessWidget {
   final StatusStyle style;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: 3,
-      ),
-      decoration: BoxDecoration(
-        color: style.background,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(style.icon, size: 12, color: style.foreground),
-          const SizedBox(width: AppSpacing.xs),
-          Flexible(
-            child: Text(
-              style.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: style.foreground,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => StatusDotPill(
+    label: style.label,
+    dot: style.dot,
+    background: style.background,
+    foreground: style.foreground,
+  );
 }
 
 /// Weak / Improving / Strong / Mastered.
