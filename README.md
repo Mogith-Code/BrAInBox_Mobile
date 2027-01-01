@@ -263,10 +263,10 @@ More in [docs/architecture.md](docs/architecture.md).
 
 | Member | Handle | Owns |
 |---|---|---|
-| Mogith (22CSE0394) | `@mogith` | splash, onboarding, auth, profile, visuals, community; admin: auth, moderation, users; `.github/` |
-| Samni (22CSE0391) | `@samni` | `brainbox_core` (theme, widgets), `app/` shells, home, notes, upload, notifications, settings; admin: dashboard, content_review, rag_sources, `admin_shell` |
-| Udith (22CSE0358) | `@udith` | practice, exams, recommendations; admin: question_bank, mcq_mapping, quality_review, past_papers |
-| Keshomigha (22CSE0392) | `@keshomigha` | syllabus, evaluation, insights; admin: syllabus_manager, knowledge_base, analytics |
+| Mogith | `@mogith` | splash, onboarding, auth, profile, visuals, community; admin: auth, moderation, users; `.github/` |
+| Samni | `@samni` | `brainbox_core` (theme, widgets), `app/` shells, home, notes, upload, notifications, settings; admin: dashboard, content_review, rag_sources, `admin_shell` |
+| Udith | `@udith` | practice, exams, recommendations; admin: question_bank, mcq_mapping, quality_review, past_papers |
+| Keshomigha | `@keshomigha` | syllabus, evaluation, insights; admin: syllabus_manager, knowledge_base, analytics |
 
 > The GitHub handles above are placeholders. Replace them here and in
 > `.github/CODEOWNERS` with the real usernames.
